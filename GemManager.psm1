@@ -440,16 +440,25 @@ function Invoke-GemManager {
 		Assert-GemConfiguration
 		Initialize-GemRun
 		Clear-GemStopRequest
+		Write-Host 'GemManager daemon started.'
 		while (-not (Test-GemStopRequested)) {
 			. (Join-Path $script:ModuleRoot 'config.ps1')
 			$next = Get-GemNextTrigger -Now (Get-Date)
 			Write-GemLog -Message ('HEARTBEAT daemon tick; next run ' + $next.ToString('o'))
-			while ((Get-Date) -lt $next -and -not (Test-GemStopRequested)) {
-				Start-Sleep -Seconds 60
-				$next = Get-GemNextTrigger -Now (Get-Date)
+			Write-Host ('Next backup: ' + $next.ToString('yyyy-MM-dd HH:mm:ss'))
+			while ((Get-Date) -lt $next) {
+				if (Test-GemStopRequested) { break }
+				$remainingMilliseconds = ($next - (Get-Date)).TotalMilliseconds
+				if ($remainingMilliseconds -gt 0) {
+					Start-Sleep -Milliseconds ([Math]::Min(1000, [Math]::Ceiling($remainingMilliseconds)))
+				}
 			}
-			if (-not (Test-GemStopRequested)) { Invoke-GemManager | Out-Null }
+			if (Test-GemStopRequested) { break }
+			Write-Host ('Starting scheduled backup: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+			$result = Invoke-GemManager
+			Write-Host ('Scheduled backup finished: ' + $result)
 		}
+		Write-Host 'GemManager daemon stopped.'
 		return 'STOPPED'
 	}
 	Assert-GemConfiguration

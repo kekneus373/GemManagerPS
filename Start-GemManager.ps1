@@ -74,6 +74,7 @@ function Show-GemStatus {
     $status = Get-CrystalStatus
     $status.LastRun | Format-List | Out-Host
     $status.Targets | Format-Table -AutoSize | Out-Host
+    Write-Output ('Next: ' + $status.NextRun.ToString('yyyy-MM-dd HH:mm:ss'))
     Write-Output ('Stop requested: ' + $status.StopRequested)
 }
 

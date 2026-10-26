@@ -22,6 +22,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-GemManager.ps1 -
 
 With no switch, the script opens the numbered TUI. A Startup shortcut can target `powershell.exe -File <path>\Start-GemManager.ps1 -Daemon`; the script only reports a missing shortcut and never creates one.
 
+Daemon mode displays its next scheduled local run time (also shown as `Next:` by `-Status`), checks for `-Stop` requests once per second while waiting, and reports when scheduled backups start and finish. A stop request during a backup is honored after that run reaches its safe completion boundary.
+
 Each run gets one transcript under `%APPDATA%\GemManagerPS\Logs`, plus `backup-summary.csv` and `last-run.json`. The named mutex prevents daemon and manual overlap. Each destination receives only the verified archive for that run; an unavailable or unwritable destination is recorded and the remaining destinations are still attempted. Mixed target results are marked `PARTIAL`. If every destination fails, the run is `FAILED`.
 
 ## Retention and copy behavior
