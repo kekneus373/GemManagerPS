@@ -77,7 +77,7 @@ if SourceDir or SevenZip is missing. Never accept a drive root ('D:\', 'E:\') as
 
 - Name: `crystal_<yyyyMMdd>_<hhmm>.7z`
 - Build into StagingTemp first, never write archives straight to E:/H:/Z:.
-- Command shape: `7z.exe a -t7z -mx=3 -mmt=on -ms=on '<archive>' '<SourceDir>\*'`
+- Command shape: `7z.exe a -t7z -mx=3 -mmt=on -ms=on -spm -x!crystal_v* -x!cfauto* '<archive>' '<SourceDir>\*'`
 - Must handle spaces in 'D:\Crystal Finance' correctly (use --% / the call operator + arg array,
   never string interpolation into a shell).
 - Verify with `7z t <archive>` and treat NONZERO exit as corruption → abort, restore RDP, alert.

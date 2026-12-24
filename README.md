@@ -32,6 +32,21 @@ Archives are named `crystal_yyyyMMdd_HHmm.7z`. Retention selects the union of th
 
 Transport copies individual archive files and does not delete unrelated destination files. Destination copies are independent and are not a substitute for an offline or otherwise isolated backup against deletion, corruption, or ransomware.
 
+## 7-Zip arguments
+
+Archive creation in `config.ps1` uses:
+
+- `a` - add files to a 7-Zip archive.
+- `-t7z` - create a `.7z` archive.
+- `-mx=3` - use compression level 3.
+- `-mmt=on` - use all available CPU threads.
+- `-ms=on` - create a solid archive.
+- `-spm` - disables recursion.
+- `-x!crystal_v*` - exclude Crystal live/version files matching `crystal_v*`.
+- `-x!cfauto*` - exclude Crystal auto files matching `cfauto*`.
+
+Verification is bundled in `GemManager.psm1` and runs `7z t <archive>`; a nonzero result is treated as archive corruption.
+
 ## Safe first test
 
 1. Create a disposable source such as `C:\GemManagerDummy\Crystal Finance` with a few small Latin-named files and nested folders.

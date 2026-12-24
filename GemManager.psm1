@@ -5,6 +5,7 @@ $script:ModuleRoot = Split-Path -Parent $PSCommandPath
 . (Join-Path $script:ModuleRoot 'config.ps1')
 $script:LogPath = $null
 $script:LastRun = $null
+$script:SevenZipTestArgs = @('t')
 
 #region Logging & Primitives
 function Write-GemLog {
@@ -294,7 +295,7 @@ function Invoke-GemArchive {
 	$created = Invoke-GemExternal -FilePath $Config.SevenZip -ArgumentList $archiveArgs
 	if ($created.ExitCode -ne 0) { throw '7-Zip archive creation failed.' }
 	$createdNewArchive = $true
-	$verified = Invoke-GemExternal -FilePath $Config.SevenZip -ArgumentList (@($Config.SevenZipTestArgs) + @($archive))
+	$verified = Invoke-GemExternal -FilePath $Config.SevenZip -ArgumentList (@($script:SevenZipTestArgs) + @($archive))
 	if ($verified.ExitCode -ne 0) {
 		Write-GemLog -Level WARN -Message "Archive verification failed ($archive). Removing corrupted file..."
 		Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
@@ -437,29 +438,38 @@ function Invoke-GemManager {
 	[CmdletBinding()]
 	param([switch]$Daemon)
 	if ($Daemon) {
-		Assert-GemConfiguration
-		Initialize-GemRun
-		Clear-GemStopRequest
-		Write-Host 'GemManager daemon started.'
-		while (-not (Test-GemStopRequested)) {
-			. (Join-Path $script:ModuleRoot 'config.ps1')
-			$next = Get-GemNextTrigger -Now (Get-Date)
-			Write-GemLog -Message ('HEARTBEAT daemon tick; next run ' + $next.ToString('o'))
-			Write-Host ('Next backup: ' + $next.ToString('yyyy-MM-dd HH:mm:ss'))
-			while ((Get-Date) -lt $next) {
-				if (Test-GemStopRequested) { break }
-				$remainingMilliseconds = ($next - (Get-Date)).TotalMilliseconds
-				if ($remainingMilliseconds -gt 0) {
-					Start-Sleep -Milliseconds ([Math]::Min(1000, [Math]::Ceiling($remainingMilliseconds)))
+		try {
+			Assert-GemConfiguration
+			Initialize-GemRun
+			Clear-GemStopRequest
+			Write-Host 'GemManager daemon started.'
+			while (-not (Test-GemStopRequested)) {
+				. (Join-Path $script:ModuleRoot 'config.ps1')
+				$next = Get-GemNextTrigger -Now (Get-Date)
+				Write-GemLog -Message ('HEARTBEAT daemon tick; next run ' + $next.ToString('o'))
+				Write-Host ('Next backup: ' + $next.ToString('yyyy-MM-dd HH:mm:ss'))
+				while ((Get-Date) -lt $next) {
+					if (Test-GemStopRequested) { break }
+					$remainingMilliseconds = ($next - (Get-Date)).TotalMilliseconds
+					if ($remainingMilliseconds -gt 0) {
+						Start-Sleep -Milliseconds ([Math]::Min(1000, [Math]::Ceiling($remainingMilliseconds)))
+					}
 				}
+				if (Test-GemStopRequested) { break }
+				Write-Host ('Starting scheduled backup: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+				$result = Invoke-GemManager
+				Write-Host ('Scheduled backup finished: ' + $result)
 			}
-			if (Test-GemStopRequested) { break }
-			Write-Host ('Starting scheduled backup: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
-			$result = Invoke-GemManager
-			Write-Host ('Scheduled backup finished: ' + $result)
+			Write-Host 'GemManager daemon stopped.'
+			return 'STOPPED'
+		} catch [System.Management.Automation.PipelineStoppedException] {
+			if ($null -ne $script:LogPath) { Write-GemLog -Level WARN -Message 'Daemon interrupted by Ctrl+C.' }
+			Write-Host 'GemManager daemon interrupted.'
+			return 'INTERRUPTED'
+		} finally {
+			Restore-GemRdp
+			Clear-GemStopRequest
 		}
-		Write-Host 'GemManager daemon stopped.'
-		return 'STOPPED'
 	}
 	Assert-GemConfiguration
 	Initialize-GemRun
@@ -527,6 +537,7 @@ function Stop-GemManager {
 	$stopPath = Join-Path $directory $Config.StopFileName
 	Write-GemLog -Message ('CREATE daemon stop request target: ' + $stopPath)
 	New-Item -ItemType File -Path $stopPath -Force | Out-Null
+	Restore-GemRdp
 	return $true
 }
 
