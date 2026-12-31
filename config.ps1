@@ -9,6 +9,7 @@ $Config = [pscustomobject]@{
     SevenZipCreateArgs = @('a', '-t7z', '-mx=3', '-mmt=on', '-ms=on', '-spm', '-x!crystal_v*', '-x!cfauto*')
     ProtectedAdmin  = 'Administrator'
     WarnOffsetsMin  = @(10, 5, 2, 1)
+    ManualWarnOffsetsMin = @(1)
     LogDir          = Join-Path $env:APPDATA 'GemManagerPS\Logs\backup_<stamp>.log'
     Retention       = @{ d = 30; w = 12; m = 12; y = 5 }
     TriggerTimes    = '01:00'

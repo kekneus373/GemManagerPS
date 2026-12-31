@@ -44,7 +44,7 @@ function Show-GemMenu {
         $choice = (Read-Host 'Select').Trim().ToUpperInvariant()
         try {
             switch ($choice) {
-                '1' { Invoke-GemManager | Out-Host }
+                '1' { Invoke-GemManager -Manual | Out-Host }
                 '2' { Show-GemTail -Count 30 }
                 '3' { Stop-GemManager | Out-Host }
                 '4' { Show-GemStatus }
@@ -80,7 +80,7 @@ function Show-GemStatus {
 
 $selected = @($RunNow, $Tail, $Status, $Stop, $Menu, $Daemon | Where-Object { $_ }).Count
 if ($selected -gt 1) { throw 'Choose only one action switch.' }
-if ($RunNow) { Invoke-GemManager; return }
+if ($RunNow) { Invoke-GemManager -Manual; return }
 if ($Tail) { Show-GemTail -Count $Lines; return }
 if ($Status) { Show-GemStatus; return }
 if ($Stop) { Stop-GemManager; return }

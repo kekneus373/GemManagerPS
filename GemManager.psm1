@@ -221,9 +221,11 @@ function Send-GemWarning {
 function Invoke-GemRdpDrain {
 	<# Drains eligible users, verifies logoff, and disables new RDP logons. #>
 	[CmdletBinding()]
-	param()
-	$disconnectAt = (Get-Date).AddMinutes([double]($Config.WarnOffsetsMin | Measure-Object -Maximum | Select-Object -ExpandProperty Maximum))
-	$warningOffsets = @($Config.WarnOffsetsMin | Sort-Object -Descending)
+	param([switch]$Manual)
+	$drainOffsets = $Config.WarnOffsetsMin
+	if ($Manual) { $drainOffsets = $Config.ManualWarnOffsetsMin }
+	$disconnectAt = (Get-Date).AddMinutes([double]($drainOffsets | Measure-Object -Maximum | Select-Object -ExpandProperty Maximum))
+	$warningOffsets = @($drainOffsets | Sort-Object -Descending)
 	foreach ($offset in $warningOffsets) {
 		$warningAt = $disconnectAt.AddMinutes(-1 * [double]$offset)
 		while ((Get-Date) -lt $warningAt) {
@@ -436,7 +438,7 @@ function Remove-CrystalArchive {
 function Invoke-GemManager {
 	<# Runs one serialized Crystal Finance backup with guaranteed RDP restoration. #>
 	[CmdletBinding()]
-	param([switch]$Daemon)
+	param([switch]$Daemon, [switch]$Manual)
 	if ($Daemon) {
 		try {
 			Assert-GemConfiguration
@@ -481,8 +483,14 @@ function Invoke-GemManager {
 		if (-not $acquired) { Write-GemLog -Level WARN -Message 'Another backup run is already active.'; return }
 		trap { Write-GemLog -Level CRITICAL -Message ('Unhandled backup error: ' + $_.Exception.Message); Restore-GemRdp; throw }
 		Set-GemStatus -Status @{ Result = 'RUNNING'; Started = $started.ToString('o'); Archive = $null }
-		Invoke-GemRdpDrain
-		$archive = Invoke-GemArchive
+		Invoke-GemRdpDrain -Manual:$Manual
+		try {
+			$archive = Invoke-GemArchive
+		} catch {
+			Write-GemLog -Level WARN -Message ('Archive attempt failed: {0}. Waiting two minutes, then retrying.' -f $_.Exception.Message)
+			Start-Sleep -Seconds 120
+			$archive = Invoke-GemArchive
+		}
 		$transport = Invoke-GemTransport -Archive $archive
 		foreach ($targetResult in @($transport.Local | Where-Object { $_.OK })) {
 			try {

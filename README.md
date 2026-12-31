@@ -41,7 +41,7 @@ Archive creation in `config.ps1` uses:
 - `-mx=3` - use compression level 3.
 - `-mmt=on` - use all available CPU threads.
 - `-ms=on` - create a solid archive.
-- `-spm` - disables recursion.
+- `-spm` - disable recursion.
 - `-x!crystal_v*` - exclude Crystal live/version files matching `crystal_v*`.
 - `-x!cfauto*` - exclude Crystal auto files matching `cfauto*`.
 
